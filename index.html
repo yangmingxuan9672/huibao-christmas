@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0310">
+<title>送给惠宝的圣诞祝福</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#0a0310;overflow:hidden}
+  body{
+    font-family:'Noto Serif SC','Songti SC','STSong',serif;
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;-webkit-user-select:none;
+  }
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;z-index:1}
+
+  .veil{
+    position:fixed;inset:0;z-index:2;pointer-events:none;
+    background:radial-gradient(ellipse 92% 70% at 50% 46%,
+      rgba(0,0,0,0) 36%, rgba(16,3,16,.28) 74%, rgba(6,1,10,.80) 100%);
+  }
+
+  .hud{
+    position:fixed;inset:0;z-index:3;pointer-events:none;
+    display:flex;flex-direction:column;align-items:center;
+    padding:calc(env(safe-area-inset-top, 0px) + 24px) 18px 0;
+    opacity:0;
+  }
+  .hud.in{animation:hudIn 2.2s cubic-bezier(.22,.61,.19,1) forwards;}
+  @keyframes hudIn{
+    from{opacity:0;transform:translateY(-12px)}
+    to{opacity:1;transform:none}
+  }
+  @keyframes tipIn{
+    from{opacity:0;transform:translateX(-50%) translateY(10px)}
+    to{opacity:1;transform:translateX(-50%) translateY(0)}
+  }
+  .hud h1{
+    font-size:clamp(18px,5.0vw,32px);
+    font-weight:500;letter-spacing:.30em;text-indent:.30em;
+    color:#fff2f0;white-space:nowrap;
+    text-shadow:0 0 18px rgba(255,150,200,.55),0 0 62px rgba(220,90,180,.28);
+  }
+  .hud .yr{
+    margin-top:10px;font-size:10px;letter-spacing:.54em;text-indent:.54em;
+    color:rgba(250,222,232,.50);font-weight:400;
+  }
+  .hud .sub{
+    max-width:min(88vw, 520px);margin-top:15px;font-size:11.5px;letter-spacing:.26em;text-indent:.26em;
+    text-align:center;line-height:1.8;
+    color:rgba(250,226,232,.62);font-weight:300;
+    text-shadow:0 0 16px rgba(0,0,0,.9);
+  }
+
+  .tip{
+    position:fixed;left:50%;z-index:3;
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 32px);
+    transform:translateX(-50%);
+    display:flex;align-items:center;gap:9px;
+    padding:9px 18px;border-radius:999px;white-space:nowrap;
+    border:1px solid rgba(255,190,225,.22);
+    background:rgba(255,200,235,.055);
+    -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+    font-size:12px;letter-spacing:.14em;font-weight:400;
+    color:rgba(255,232,242,.86);
+    pointer-events:none;
+    opacity:0;
+    animation:tipIn 1.6s cubic-bezier(.22,.61,.19,1) 0.90s forwards;
+    transition:opacity 1.1s ease, transform 1.1s ease;
+  }
+  .tip .dot{
+    width:5px;height:5px;border-radius:50%;flex:0 0 auto;
+    background:#ffb3d8;box-shadow:0 0 11px #ff6fb5;
+    animation:pl 2.6s ease-in-out infinite;
+  }
+  @keyframes pl{
+    0%,100%{opacity:.3;transform:scale(.75)}
+    50%{opacity:1;transform:scale(1.18)}
+  }
+  .tip.hide{opacity:0;animation:none;transform:translateX(-50%) translateY(10px)}
+  .error{
+    position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    padding:32px;color:#fff2f0;background:#0a0310;text-align:center;font-size:14px;line-height:2;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="veil"></div>
+
+<div class="hud" id="hud">
+  <h1>惠宝，圣诞快乐</h1>
+  <div class="yr">2026</div>
+  <div class="sub">愿你岁岁欢愉，事事顺心，永远被爱与温柔环绕</div>
+</div>
+
+<div class="tip" id="tip"><span class="dot"></span><span id="tipTxt">轻点屏幕 · 让祝福化作星河</span></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   0. 环境与画布
+   ============================================================ */
+var cv = document.getElementById('c');
+var gl = cv.getContext('webgl', {alpha:false, antialias:false, depth:false,
+                                stencil:false, powerPreference:'high-performance'})
+      || cv.getContext('experimental-webgl');
+
+if(!gl){
+  document.body.innerHTML =
+    '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;'+
+    'color:#e8dcc0;font-size:14px;letter-spacing:.1em;text-align:center;line-height:2;padding:40px">'+
+    '你的浏览器未开启 WebGL<br>请用较新版本的 Chrome / Safari / Edge 打开</div>';
+  return;
+}
+
+var UA = navigator.userAgent;
+var IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(UA)
+              || Math.min(window.innerWidth, window.innerHeight) < 620;
+
+var DPR = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.35 : 2);
+
+/* 规模 */
+var TOTAL    = IS_MOBILE ? 9000 : 46000;
+var N_ORN    = IS_MOBILE ? 55   : 170;
+var N_GROUND = IS_MOBILE ? 650  : 2600;
+var N_RING   = IS_MOBILE ? 700  : 3200;
+var N_STAR   = IS_MOBILE ? 300  : 1100;
+var N_RIB    = Math.round(TOTAL * 0.075);
+var N_BODY   = TOTAL - N_RIB - N_ORN - N_GROUND - N_RING - N_STAR;
+
+/* 尺度 */
+var BOT_Y = -2.00, TOP_Y = 2.32, BASE_R = 1.86;
+var TIERS = 6.0;
+var STAR_Y = 2.66, STAR_R = 0.42;
+var LAKE_Y = -2.03;
+
+/* ============================================================
+   1. 着色器
+   ============================================================ */
+var V_MAIN = [
+'attribute vec3 aTree;',
+'attribute vec3 aGalaxy;',
+'attribute vec3 aColor;',
+'attribute vec3 aCol2;',
+'attribute float aSize;',
+'attribute float aSeed;',
+'attribute float aType;',
+'uniform mat4 uVP;',
+'uniform float uTime;',
+'uniform float uMorph;',
+'uniform float uSizeBase;',
+'uniform float uSizeScale;',
+'uniform float uAlphaScale;',
+'uniform vec3 uCamR;',
+'uniform vec3 uCamU;',
+'uniform vec3 uRn0A;',
+'uniform vec3 uRn0B;',
+'uniform vec3 uRn1A;',
+'uniform vec3 uRn1B;',
+'uniform vec3 uCamFlat;',
+'uniform float uMirror;',
+'uniform float uIntro;',
+'uniform float uAsc;',
+'varying vec3 vColor;',
+'varying float vA;',
+'void main(){',
+'  float delay = aSeed * 0.55;',
+'  float k = clamp((uMorph - delay) / 0.45, 0.0, 1.0);',
+'  k = k * k * (3.0 - 2.0 * k);',
+'  float tw = 0.70 + 0.30 * sin(uTime * (1.2 + aSeed * 3.8) + aSeed * 31.0);',
+'  float sz = aSize * uSizeScale * tw;',
+'  vec3 col = aColor * (0.66 + 0.72 * tw);',
+'  float alpha = uAlphaScale * (0.74 + 0.26 * tw);',
+'  float glow = 0.0;',
+'  vec3 base;',
+'  if(aType > 4.5){',
+'    base = vec3(0.0, 2.66, 0.0) + uCamR * aTree.x + uCamU * aTree.y;',
+'  } else if(aType > 3.5){',
+'    vec3 A = uRn0A, B = uRn0B;',
+'    float spin = 1.0;',
+'    if(aSeed > 0.5){ A = uRn1A; B = uRn1B; spin = -1.0; }',
+'    float ang = aTree.x + uTime * 0.26 * spin;',
+'    base = aTree.y * (cos(ang) * A + sin(ang) * B) + vec3(0.0, 0.08, 0.0);',
+'  } else if(aType > 2.5){',
+'    float ra = uTime * 0.052;',
+'    float ca = cos(ra), sa = sin(ra);',
+'    base = vec3(ca * aTree.x - sa * aTree.z, aTree.y, sa * aTree.x + ca * aTree.z);',
+'  } else {',
+'    base = aTree;',
+'    if(aType > 0.5 && aType < 1.5){',
+'      float ph = fract(aTree.y * 0.20 - uTime * 0.30);',
+'      glow = 1.0 - smoothstep(0.0, 0.42, abs(ph - 0.5) * 2.0);',
+'      sz *= 0.85 + glow * 1.7;',
+'    }',
+'    if(aType > 1.5 && aType < 2.5){',
+'      float f = 0.55 + 0.45 * sin(uTime * (1.6 + aSeed * 2.4) + aSeed * 40.0);',
+'      sz *= 0.78 + 0.55 * f;',
+'    }',
+'  }',
+'  vec3 g = aGalaxy;',
+'  float gr = length(g.xz);',
+'  float gang = uTime * 0.55 / (0.55 + gr * 0.55);',
+'  float cg = cos(gang), sg = sin(gang);',
+'  g.xz = vec2(cg * g.x - sg * g.z, sg * g.x + cg * g.z);',
+'  vec3 gc = g - vec3(0.0, 0.44, 0.0);',
+'  float ctl = cos(0.60), stl = sin(0.60);',
+'  gc.yz = vec2(ctl * gc.y - stl * gc.z, stl * gc.y + ctl * gc.z);',
+'  g = gc + vec3(0.0, 0.44, 0.0);',
+'  /* --- 出场:星尘云缓缓飘回各自的位置 --- */',
+'  float h1 = fract(sin(aSeed * 127.1) * 43758.5453);',
+'  float h2 = fract(sin(aSeed * 269.5) * 43758.5453);',
+'  float h3 = fract(sin(aSeed * 419.2) * 43758.5453);',
+'  float cy = h3;',
+'  float cr = (0.15 + pow(h2, 0.62) * 2.10) * (1.0 - 0.58 * cy);',
+'  float ca = h1 * 6.2831 + uTime * 0.16;',
+'  vec3 cloud = vec3(cos(ca) * cr, -3.05 + cy * 6.40, sin(ca) * cr * 0.92);',
+'  float hgt = clamp((base.y + 2.0) / 4.32, 0.0, 1.0);',
+'  float dly = hgt * 0.32 + aSeed * 0.12;',
+'  if(aType > 2.5) dly = 0.36 + aSeed * 0.08;',
+'  float gi = clamp((uIntro - dly) / 0.56, 0.0, 1.0);',
+'  gi = gi < 0.5 ? 4.0 * gi * gi * gi : 1.0 - pow(-2.0 * gi + 2.0, 3.0) * 0.5;',
+'  vec3 born = mix(cloud, base, gi);',
+'  born.y += sin(gi * 3.14159265) * 0.30 * (0.4 + aSeed * 0.6);',
+'  born.x += sin(gi * 3.14159265) * cos(aSeed * 91.3) * 0.55;',
+'  born.z += sin(gi * 3.14159265) * sin(aSeed * 91.3) * 0.55;',
+'  vec3 p = mix(born, g, k);',
+'  p.y += sin(k * 3.14159265) * 0.42 * aSeed;',
+'  alpha *= (0.62 + 0.38 * clamp(gi * 1.6, 0.0, 1.0)) * mix(1.0, 1.0 - 0.66 * cy * cy, 1.0 - gi);',
+'  sz *= 0.45 + 0.55 * gi;',
+'  p.x += sin(uTime * 0.8 + p.y * 0.9 + aSeed * 6.2831) * 0.026 * (1.0 - k);',
+'  p.z += cos(uTime * 0.7 + p.y * 0.8 + aSeed * 5.1234) * 0.026 * (1.0 - k);',
+'  col = mix(col, aCol2, k);',
+'  if(aType < 2.5){',
+'    vec2 hz = normalize(base.xz + vec2(0.0001, 0.0001));',
+'    float fw = dot(hz, uCamFlat.xz);',
+'    col *= 0.76 + 0.24 * (0.5 + 0.5 * fw);',
+'  }',
+'  col += vec3(1.0, 0.87, 0.58) * glow * 1.9 * (1.0 - k);',
+'  if(uMirror > 0.5){',
+'    if(aType > 2.5 || k > 0.30){',
+'      gl_Position = vec4(0.0, 0.0, -2.0, 1.0);',
+'      gl_PointSize = 0.0;',
+'      vColor = vec3(0.0);',
+'      vA = 0.0;',
+'      return;',
+'    }',
+'    p.y = -2.03 - (p.y + 2.03) * 0.42;',
+'    p.x += sin(p.y * 9.0 + uTime * 1.5) * 0.05;',
+'    p.z += cos(p.y * 7.0 + uTime * 1.1) * 0.04;',
+'    sz *= 1.12;',
+'    alpha *= 0.30 * (0.24 + 0.76 * smoothstep(-4.6, -2.03, p.y));',
+'    col *= 0.82;',
+'  }',
+'  vec4 mv = uVP * vec4(p, 1.0);',
+'  gl_Position = mv;',
+'  gl_PointSize = clamp(sz * uSizeBase / max(0.001, mv.w), 1.0, 128.0);',
+'  vColor = col;',
+'  vA = alpha;',
+'}'
+].join('\n');
+
+var F_MAIN = [
+'precision mediump float;',
+'uniform sampler2D uTex;',
+'uniform float uBright;',
+'varying vec3 vColor;',
+'varying float vA;',
+'void main(){',
+'  float a = texture2D(uTex, gl_PointCoord).a * vA;',
+'  if(a < 0.003) discard;',
+'  gl_FragColor = vec4(vColor * a * uBright, a * uBright);',
+'}'
+].join('\n');
+
+/* 极光 */
+var V_FULL = [
+'attribute vec2 aPos;',
+'varying vec2 vUv;',
+'void main(){',
+'  vUv = aPos * 0.5 + 0.5;',
+'  gl_Position = vec4(aPos, 0.0, 1.0);',
+'}'
+].join('\n');
+
+var F_AURORA = [
+'#ifdef GL_FRAGMENT_PRECISION_HIGH',
+'precision highp float;',
+'#else',
+'precision mediump float;',
+'#endif',
+'varying vec2 vUv;',
+'uniform float uTime;',
+'float hash(vec2 p){',
+'  p = fract(p * vec2(123.34, 456.21));',
+'  p += dot(p, p + 45.32);',
+'  return fract(p.x * p.y);',
+'}',
+'float vnoise(vec2 p){',
+'  vec2 i = floor(p), f = fract(p);',
+'  f = f * f * (3.0 - 2.0 * f);',
+'  float a = hash(i);',
+'  float b = hash(i + vec2(1.0, 0.0));',
+'  float c = hash(i + vec2(0.0, 1.0));',
+'  float d = hash(i + vec2(1.0, 1.0));',
+'  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);',
+'}',
+'float fbm(vec2 p){',
+'  float v = 0.0, a = 0.5;',
+'  for(int i = 0; i < 5; i++){',
+'    v += a * vnoise(p);',
+'    p = p * 2.03 + vec2(17.3, 9.1);',
+'    a *= 0.52;',
+'  }',
+'  return v;',
+'}',
+'void main(){',
+'  vec2 uv = vUv;',
+'  float t = uTime * 0.05;',
+'  float bandBase = 0.03 + 0.10 * sin(uv.x * 2.8 + t * 1.6);',
+'  float bandTop  = 0.98 - 0.10 * sin(uv.x * 3.6 - t * 1.1);',
+'  float band = smoothstep(bandBase, bandBase + 0.30, uv.y) * smoothstep(bandTop, bandTop - 0.30, uv.y);',
+'  vec2 q = vec2(uv.x * 6.0, uv.y * 1.7);',
+'  float n = fbm(q + vec2(t * 1.0, -t * 0.5));',
+'  float m = fbm(q * 2.1 + vec2(-t * 0.6, t * 0.3) + n);',
+'  float a = smoothstep(0.42, 0.88, m);',
+'  a = pow(a, 1.5) * band;',
+'  float fine = 0.5 + 0.5 * sin(uv.x * 55.0 + n * 20.0 + t * 2.0);',
+'  a *= 0.40 + 0.60 * fine;',
+'  a *= 1.25;',
+'  vec3 col = mix(vec3(0.78, 0.20, 0.58), vec3(0.40, 0.16, 0.92), smoothstep(0.24, 0.80, m));',
+'  col = mix(col, vec3(0.98, 0.42, 0.66), smoothstep(0.58, 1.0, n) * 0.55);',
+'  float dith = (hash(gl_FragCoord.xy) - 0.5) / 160.0;',
+'  gl_FragColor = vec4(col * max(a + dith, 0.0), a);',
+'}'
+].join('\n');
+
+var F_BLIT = [
+'precision mediump float;',
+'varying vec2 vUv;',
+'uniform sampler2D uTex;',
+'uniform float uAlpha;',
+'void main(){',
+'  vec3 c = texture2D(uTex, vUv).rgb;',
+'  gl_FragColor = vec4(c * uAlpha, 0.0);',
+'}'
+].join('\n');
+
+/* 星空 / 落雪 */
+var V_BG = [
+'attribute vec3 aPos;',
+'attribute float aSeed;',
+'attribute float aSize;',
+'uniform mat4 uVP;',
+'uniform float uTime;',
+'uniform float uSizeBase;',
+'uniform float uFall;',
+'varying vec3 vColor;',
+'varying float vA;',
+'void main(){',
+'  vec3 p = aPos;',
+'  if(uFall > 0.5){',
+'    float sp = 0.20 + aSeed * 0.55;',
+'    p.y = mod(aPos.y - uTime * sp + 2.3, 11.0) - 2.3;',
+'    p.x += sin(uTime * 0.48 + aSeed * 20.0) * 0.55;',
+'    p.z += cos(uTime * 0.36 + aSeed * 13.0) * 0.30;',
+'  }',
+'  vec4 mv = uVP * vec4(p, 1.0);',
+'  gl_Position = mv;',
+'  float tw = 1.0;',
+'  if(uFall < 0.5){',
+'    tw = 0.45 + 0.55 * sin(uTime * (0.7 + aSeed * 2.6) + aSeed * 25.0);',
+'    tw = 0.35 + 0.65 * abs(tw);',
+'  }',
+'  gl_PointSize = clamp(aSize * uSizeBase / max(0.001, mv.w), 1.0, 30.0);',
+'  if(uFall > 0.5){',
+'    vColor = vec3(1.0, 0.90, 0.95);',
+'    vA = 0.50 * (0.55 + 0.45 * tw);',
+'  } else {',
+'    vColor = mix(vec3(0.86, 0.76, 1.0), vec3(1.0, 0.92, 0.86), aSeed);',
+'    vA = 0.9 * tw;',
+'  }',
+'}'
+].join('\n');
+
+var F_BG = [
+'precision mediump float;',
+'uniform sampler2D uTex;',
+'varying vec3 vColor;',
+'varying float vA;',
+'void main(){',
+'  float a = texture2D(uTex, gl_PointCoord).a * vA;',
+'  if(a < 0.004) discard;',
+'  gl_FragColor = vec4(vColor * a, a);',
+'}'
+].join('\n');
+
+/* 星芒 */
+var V_FLARE = [
+'attribute vec2 aCorner;',
+'uniform mat4 uVP;',
+'uniform vec3 uCenter;',
+'uniform float uSize;',
+'uniform float uAspect;',
+'varying vec2 vUv;',
+'void main(){',
+'  vUv = aCorner * 0.5 + 0.5;',
+'  vec4 c = uVP * vec4(uCenter, 1.0);',
+'  vec2 off = aCorner * uSize;',
+'  off.x /= max(uAspect, 0.001);',
+'  c.xy += off * c.w;',
+'  gl_Position = c;',
+'}'
+].join('\n');
+
+var F_FLARE = [
+'precision mediump float;',
+'varying vec2 vUv;',
+'uniform sampler2D uTex;',
+'uniform vec3 uColor;',
+'uniform float uAlpha;',
+'void main(){',
+'  vec4 t = texture2D(uTex, vUv);',
+'  gl_FragColor = vec4(t.rgb * t.a * uColor * uAlpha, 0.0);',
+'}'
+].join('\n');
+
+/* 冰面辉光 */
+var V_GROUND = [
+'attribute vec3 aPos;',
+'attribute vec2 aUv;',
+'uniform mat4 uVP;',
+'varying vec2 vUv;',
+'void main(){',
+'  vUv = aUv;',
+'  gl_Position = uVP * vec4(aPos, 1.0);',
+'}'
+].join('\n');
+
+var F_GROUND = [
+'precision mediump float;',
+'varying vec2 vUv;',
+'uniform float uMorph;',
+'void main(){',
+'  float d = length((vUv - 0.5) * vec2(1.0, 1.9)) * 2.0;',
+'  float a = pow(max(0.0, 1.0 - d), 3.4);',
+'  vec3 col = mix(vec3(1.00, 0.42, 0.70), vec3(1.00, 0.86, 0.86), a);',
+'  gl_FragColor = vec4(col * a * 0.18 * (1.0 - uMorph * 0.75), 0.0);',
+'}'
+].join('\n');
+
+/* ============================================================
+   2. WebGL 工具
+   ============================================================ */
+function compile(type, src){
+  var s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){
+    console.error('shader error: ' + gl.getShaderInfoLog(s));
+  }
+  return s;
+}
+function program(vs, fs){
+  var p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p, gl.LINK_STATUS)){
+    console.error('link error: ' + gl.getProgramInfoLog(p));
+  }
+  return p;
+}
+function locAll(p, names){
+  var o = {};
+  for(var i=0;i<names.length;i++) o[names[i]] = gl.getAttribLocation(p, names[i]);
+  return o;
+}
+function uniAll(p, names){
+  var o = {};
+  for(var i=0;i<names.length;i++) o[names[i]] = gl.getUniformLocation(p, names[i]);
+  return o;
+}
+function makeBuf(arr){
+  var b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+  return b;
+}
+function bind(loc, buf, size){
+  if(loc < 0) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+}
+
+function makeTexture(canvasEl){
+  var t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvasEl);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+
+function glowCanvas(size){
+  var c = document.createElement('canvas');
+  c.width = c.height = size;
+  var x = c.getContext('2d');
+  var g = x.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+  g.addColorStop(0.00, 'rgba(255,255,255,1)');
+  g.addColorStop(0.14, 'rgba(255,255,255,0.94)');
+  g.addColorStop(0.36, 'rgba(255,255,255,0.36)');
+  g.addColorStop(0.66, 'rgba(255,255,255,0.08)');
+  g.addColorStop(1.00, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, size, size);
+  return c;
+}
+
+function flareCanvas(size){
+  var c = document.createElement('canvas');
+  c.width = c.height = size;
+  var x = c.getContext('2d');
+  var cx = size / 2;
+  var g = x.createRadialGradient(cx, cx, 0, cx, cx, size * 0.46);
+  g.addColorStop(0.00, 'rgba(255,255,255,1)');
+  g.addColorStop(0.09, 'rgba(255,250,232,0.80)');
+  g.addColorStop(0.26, 'rgba(190,232,255,0.24)');
+  g.addColorStop(1.00, 'rgba(120,200,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, size, size);
+
+  x.globalCompositeOperation = 'lighter';
+  for(var k = 0; k < 4; k++){
+    x.save();
+    x.translate(cx, cx);
+    x.rotate(k * Math.PI / 4);
+    var long = (k % 2 === 0);
+    var len = long ? size * 0.48 : size * 0.26;
+    var lg = x.createLinearGradient(-len, 0, len, 0);
+    lg.addColorStop(0.0, 'rgba(170,225,255,0)');
+    lg.addColorStop(0.5, long ? 'rgba(255,255,250,0.92)' : 'rgba(225,245,255,0.55)');
+    lg.addColorStop(1.0, 'rgba(170,225,255,0)');
+    x.fillStyle = lg;
+    var w = long ? size * 0.020 : size * 0.012;
+    x.fillRect(-len, -w / 2, len * 2, w);
+    x.restore();
+  }
+  return c;
+}
+
+/* ============================================================
+   3. 程序与缓冲
+   ============================================================ */
+var pMain = program(V_MAIN, F_MAIN);
+var aMain = locAll(pMain, ['aTree','aGalaxy','aColor','aCol2','aSize','aSeed','aType']);
+var uMain = uniAll(pMain, ['uVP','uTime','uMorph','uSizeBase','uSizeScale','uAlphaScale','uBright',
+                           'uCamR','uCamU','uCamFlat','uRn0A','uRn0B','uRn1A','uRn1B','uMirror','uIntro','uAsc','uTex']);
+
+var pAurora = program(V_FULL, F_AURORA);
+var aAurora = locAll(pAurora, ['aPos']);
+var uAurora = uniAll(pAurora, ['uTime']);
+
+var pBlit = program(V_FULL, F_BLIT);
+var aBlit = locAll(pBlit, ['aPos']);
+var uBlit = uniAll(pBlit, ['uTex','uAlpha']);
+
+var pBg = program(V_BG, F_BG);
+var aBg = locAll(pBg, ['aPos','aSeed','aSize']);
+var uBg = uniAll(pBg, ['uVP','uTime','uSizeBase','uFall','uTex']);
+
+var pFlare = program(V_FLARE, F_FLARE);
+var aFlare = locAll(pFlare, ['aCorner']);
+var uFlare = uniAll(pFlare, ['uVP','uCenter','uSize','uAspect','uTex','uColor','uAlpha']);
+
+var pGround = program(V_GROUND, F_GROUND);
+var aGround = locAll(pGround, ['aPos','aUv']);
+var uGround = uniAll(pGround, ['uVP','uMorph']);
+
+var texGlow  = makeTexture(glowCanvas(64));
+var texFlare = makeTexture(flareCanvas(128));
+
+var quadBuf  = makeBuf(new Float32Array([-1,-1, 1,-1, -1,1, 1,1]));
+var flareBuf = makeBuf(new Float32Array([-1,-1, 1,-1, -1,1, 1,1]));
+
+var groundBuf = makeBuf(new Float32Array([
+  -5.5, LAKE_Y - 0.02, -5.5, 0,0,
+   5.5, LAKE_Y - 0.02, -5.5, 1,0,
+  -5.5, LAKE_Y - 0.02,  5.5, 0,1,
+   5.5, LAKE_Y - 0.02,  5.5, 1,1
+]));
+
+/* ============================================================
+   4. 生成粒子数据
+   ============================================================ */
+var COUNT = N_BODY + N_RIB + N_ORN + N_GROUND + N_RING + N_STAR;
+
+var arrTree   = new Float32Array(COUNT * 3);
+var arrGalaxy = new Float32Array(COUNT * 3);
+var arrColor  = new Float32Array(COUNT * 3);
+var arrColor2 = new Float32Array(COUNT * 3);
+var arrSize   = new Float32Array(COUNT);
+var arrSeed   = new Float32Array(COUNT);
+var arrType   = new Float32Array(COUNT);
+
+function rnd(a, b){ return a + Math.random() * (b - a); }
+function mix3(a, b, t){
+  return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+}
+
+/* 星系目标位 */
+var G_RMAX = 4.55;
+function galaxyAt(ix){
+  var u = Math.random();
+  var rr = 0.09 + Math.pow(u, 1.95) * G_RMAX;
+  var arm = (ix % 2) * Math.PI;
+  var ang = rr * 2.35 + arm + rnd(-0.42, 0.42) * (1.0 - rr * 0.05);
+  var spread = 0.05 + rr * 0.10;
+
+  arrGalaxy[ix*3    ] = Math.cos(ang) * rr + rnd(-spread, spread);
+  arrGalaxy[ix*3 + 1] = 0.44 + rnd(-1, 1) * (0.035 + rr * 0.055);
+  arrGalaxy[ix*3 + 2] = Math.sin(ang) * rr + rnd(-spread, spread);
+
+  var t = Math.min(1, rr / G_RMAX);
+  var cc = mix3([1.00, 0.94, 0.74], [0.46, 0.66, 1.00], Math.pow(t, 0.30));
+  if(Math.random() < 0.08) cc = mix3(cc, [0.72, 0.45, 1.00], 0.7);
+  var b2 = 0.5 + Math.random() * 0.75;
+  if(t < 0.14) b2 *= 1.25;
+  arrColor2[ix*3    ] = cc[0] * b2;
+  arrColor2[ix*3 + 1] = cc[1] * b2;
+  arrColor2[ix*3 + 2] = cc[2] * b2;
+}
+
+var i, ix = 0;
+
+/* 树体配色:深翡翠 → 翠绿 → 冰蓝 */
+/* 樱花粉 → 玫红 → 暖白 */
+var C_BOT = [0.520, 0.140, 0.400];
+var C_MID = [1.000, 0.460, 0.680];
+var C_TOP = [1.000, 0.930, 0.930];
+
+/* --- 分层树体 --- */
+function tierRadius(t){
+  /* 平滑锥面半径 */
+  return BASE_R * Math.pow(Math.max(0.0, 1.0 - t), 0.94);
+}
+for(i = 0; i < N_BODY; i++, ix++){
+  var t = 1.0 - Math.sqrt(Math.random());
+  var f = t * TIERS;
+  var ti = Math.floor(f);
+  if(ti > TIERS - 1) ti = TIERS - 1;
+  var ft = (f - ti) * 0.86;
+
+  var tBot = ti / TIERS, tTop = (ti + 1) / TIERS;
+  var rBot = tierRadius(tBot);
+  var rTop = tierRadius(tTop) * 0.52;
+  var rad = rBot + (rTop - rBot) * Math.pow(ft, 0.88);
+
+  /* 树枝外侧更密,内侧稀 */
+  var inner = Math.pow(Math.random(), 0.34);
+  rad *= 0.70 + 0.30 * inner;
+  rad *= 1.0 + rnd(-0.05, 0.05);
+
+  var ang = Math.random() * Math.PI * 2;
+  var y = BOT_Y + t * (TOP_Y - BOT_Y);
+  y -= (rad / Math.max(0.001, rBot)) * 0.055 * (1.0 - ft * 0.5);
+
+  /* 每层下沿压一圈亮边,做出分层裙摆 */
+  var rim = 0.0;
+  if(ft < 0.16){
+    rim = 1.0 - ft / 0.16;
+    rad *= 1.0 + 0.16 * rim;
+    y -= (rBot - rTop) * 0.16 * rim;
+  }
+
+  /* 中轴主干:一条从底到顶的内核光 */
+  var trunk = 0.0;
+  if(Math.random() < 0.018){
+    rad = rnd(0.015, 0.065);
+    trunk = 1.0;
+  }
+
+  arrTree[ix*3    ] = Math.cos(ang) * rad;
+  arrTree[ix*3 + 1] = y;
+  arrTree[ix*3 + 2] = Math.sin(ang) * rad;
+
+  var c = mix3(C_BOT, C_MID, Math.pow(t, 0.62));
+  c = mix3(c, C_TOP, Math.pow(Math.max(0, t - 0.40) / 0.60, 0.95));
+
+  var r0 = Math.random();
+  if(r0 < 0.035){ c = [1.0, 0.99, 0.96]; }
+  else if(r0 < 0.062){ c = mix3(c, [1.0, 0.84, 0.52], 0.80); }
+  if(trunk > 0.5){ c = mix3(c, [1.00, 0.90, 0.94], 0.45); }
+
+  var br = 0.58 + Math.random() * 0.60 + rim * 0.45 + trunk * 0.24;
+  arrColor[ix*3    ] = c[0] * br;
+  arrColor[ix*3 + 1] = c[1] * br;
+  arrColor[ix*3 + 2] = c[2] * br;
+
+  arrSize[ix] = rnd(0.019, 0.036) * (1.0 + rim * 0.30 + trunk * 0.35);
+  arrSeed[ix] = Math.random();
+  arrType[ix] = 0.0;
+  galaxyAt(ix);
+}
+
+/* --- 金色光带 --- */
+var C_GOLD  = [1.000, 0.780, 0.300];
+var C_WHITE = [1.000, 0.975, 0.900];
+for(i = 0; i < N_RIB; i++, ix++){
+  var s = Math.random();
+  var ss = 0.10 + s * 0.86;
+  var a2 = s * Math.PI * 2 * 8.5 + 0.4;
+  var r2 = tierRadius(ss) * 1.015 + 0.018 + rnd(-0.014, 0.014);
+  var y2 = BOT_Y + ss * (TOP_Y - BOT_Y) + rnd(-0.018, 0.018);
+
+  arrTree[ix*3    ] = Math.cos(a2) * r2;
+  arrTree[ix*3 + 1] = y2;
+  arrTree[ix*3 + 2] = Math.sin(a2) * r2;
+
+  var c2 = mix3(C_GOLD, C_WHITE, Math.pow(Math.random(), 2.4));
+  arrColor[ix*3    ] = c2[0] * 0.58;
+  arrColor[ix*3 + 1] = c2[1] * 0.58;
+  arrColor[ix*3 + 2] = c2[2] * 0.58;
+
+  arrSize[ix] = rnd(0.008, 0.016);
+  arrSeed[ix] = Math.random() * 0.35;
+  arrType[ix] = 1.0;
+  galaxyAt(ix);
+}
+
+/* --- 装饰球 --- */
+var PAL = [
+  [1.00, 0.90, 0.62],
+  [1.00, 0.42, 0.62],
+  [0.98, 0.70, 0.92],
+  [1.00, 1.00, 0.98],
+  [0.78, 0.52, 1.00]
+];
+for(i = 0; i < N_ORN; i++, ix++){
+  var t3 = rnd(0.02, 0.94);
+  var a3 = Math.random() * Math.PI * 2;
+  var r3 = tierRadius(t3) * rnd(0.86, 1.02);
+
+  arrTree[ix*3    ] = Math.cos(a3) * r3;
+  arrTree[ix*3 + 1] = BOT_Y + t3 * (TOP_Y - BOT_Y);
+  arrTree[ix*3 + 2] = Math.sin(a3) * r3;
+
+  var c3 = PAL[Math.floor(Math.random() * PAL.length)];
+  var bk = 0.85 + Math.random() * 0.35;
+  arrColor[ix*3    ] = c3[0] * bk;
+  arrColor[ix*3 + 1] = c3[1] * bk;
+  arrColor[ix*3 + 2] = c3[2] * bk;
+
+  arrSize[ix] = rnd(0.048, 0.088);
+  arrSeed[ix] = Math.random();
+  arrType[ix] = 2.0;
+  galaxyAt(ix);
+}
+
+/* --- 地面星盘魔法阵 --- */
+var G_CYAN = [1.00, 0.60, 0.80];
+var G_WARM = [1.00, 0.82, 0.52];
+for(i = 0; i < N_GROUND; i++, ix++){
+  var pick = Math.random();
+  var gg, aa, rr4, col4;
+  if(pick < 0.46){
+    /* 同心圆 */
+    var k4 = Math.floor(Math.random() * 4);
+    rr4 = [2.80, 3.16, 3.52, 3.86][k4] + rnd(-0.012, 0.012);
+    aa = Math.random() * Math.PI * 2;
+    col4 = mix3(G_CYAN, [1.00, 0.88, 0.96], Math.random() * 0.6);
+    gg = 0.48 + Math.random() * 0.50;
+  } else if(pick < 0.74){
+    /* 放射刻度 */
+    var seg = Math.floor(Math.random() * 72);
+    aa = seg / 72 * Math.PI * 2 + rnd(-0.0035, 0.0035);
+    rr4 = rnd(2.45, 4.00);
+    col4 = G_WARM;
+    gg = 0.35 + Math.random() * 0.50;
+  } else {
+    /* 内圈光尘 */
+    aa = Math.random() * Math.PI * 2;
+    rr4 = 2.05 + Math.pow(Math.random(), 0.7) * 1.05;
+    col4 = mix3([1.00, 0.40, 0.62], G_CYAN, Math.random());
+    gg = 0.20 + Math.random() * 0.40;
+  }
+
+  arrTree[ix*3    ] = Math.cos(aa) * rr4;
+  arrTree[ix*3 + 1] = LAKE_Y + rnd(-0.008, 0.008);
+  arrTree[ix*3 + 2] = Math.sin(aa) * rr4;
+
+  arrColor[ix*3    ] = col4[0] * gg;
+  arrColor[ix*3 + 1] = col4[1] * gg;
+  arrColor[ix*3 + 2] = col4[2] * gg;
+
+  arrSize[ix] = rnd(0.009, 0.019);
+  arrSeed[ix] = Math.random();
+  arrType[ix] = 3.0;
+  galaxyAt(ix);
+}
+
+/* --- 两枚倾斜粒子星环 --- */
+for(i = 0; i < N_RING; i++, ix++){
+  var which = Math.random() < 0.5 ? 0 : 1;
+  arrTree[ix*3    ] = Math.random() * Math.PI * 2;
+  arrTree[ix*3 + 1] = (which ? 2.62 : 2.22) + rnd(-0.045, 0.045);
+  arrTree[ix*3 + 2] = 0.0;
+
+  var bright = 0.30 + Math.random() * 0.48;
+  if(Math.random() < 0.22) bright *= 1.45;
+  var rc = mix3([1.00, 0.66, 0.46], [1.00, 0.93, 0.97], Math.pow(Math.random(), 2.0));
+  arrColor[ix*3    ] = rc[0] * bright;
+  arrColor[ix*3 + 1] = rc[1] * bright;
+  arrColor[ix*3 + 2] = rc[2] * bright;
+
+  arrSize[ix] = rnd(0.011, 0.021);
+  arrSeed[ix] = which ? 0.85 : 0.15;
+  arrType[ix] = 4.0;
+  galaxyAt(ix);
+}
+
+/* --- 树顶粒子五角星 --- */
+function starVtx(idx){
+  var a = -Math.PI / 2 + idx * Math.PI / 5;
+  var r = (idx % 2 === 0) ? STAR_R : STAR_R * 0.40;
+  return [Math.cos(a) * r, Math.sin(a) * r];
+}
+for(i = 0; i < N_STAR; i++, ix++){
+  var sx, sy;
+  if(Math.random() < 0.78){
+    var sg2 = Math.random() * 10;
+    var i0 = Math.floor(sg2);
+    var fg = sg2 - i0;
+    var p0 = starVtx(i0), p1 = starVtx(i0 + 1);
+    sx = p0[0] + (p1[0] - p0[0]) * fg + rnd(-0.008, 0.008);
+    sy = p0[1] + (p1[1] - p0[1]) * fg + rnd(-0.008, 0.008);
+  } else {
+    var rr5 = STAR_R * 0.30 * Math.sqrt(Math.random());
+    var aa5 = Math.random() * Math.PI * 2;
+    sx = Math.cos(aa5) * rr5;
+    sy = Math.sin(aa5) * rr5;
+  }
+
+  arrTree[ix*3    ] = sx;
+  arrTree[ix*3 + 1] = sy;
+  arrTree[ix*3 + 2] = 0.0;
+
+  var gs = 0.80 + Math.random() * 0.45;
+  arrColor[ix*3    ] = 1.00 * gs;
+  arrColor[ix*3 + 1] = 0.96 * gs;
+  arrColor[ix*3 + 2] = 0.82 * gs;
+
+  arrSize[ix] = rnd(0.018, 0.034);
+  arrSeed[ix] = Math.random();
+  arrType[ix] = 5.0;
+  galaxyAt(ix);
+}
+
+var bufTree   = makeBuf(arrTree);
+var bufGalaxy = makeBuf(arrGalaxy);
+var bufColor  = makeBuf(arrColor);
+var bufColor2 = makeBuf(arrColor2);
+var bufSize   = makeBuf(arrSize);
+var bufSeed   = makeBuf(arrSeed);
+var bufType   = makeBuf(arrType);
+
+/* --- 星空 --- */
+var N_STARBG = IS_MOBILE ? 420 : 1600;
+var sPos = new Float32Array(N_STARBG * 3);
+var sSeed = new Float32Array(N_STARBG);
+var sSize = new Float32Array(N_STARBG);
+for(i = 0; i < N_STARBG; i++){
+  var th = Math.random() * Math.PI * 2;
+  var ph = Math.acos(rnd(-0.15, 1.0));
+  var R = rnd(26, 54);
+  sPos[i*3    ] = Math.sin(ph) * Math.cos(th) * R;
+  sPos[i*3 + 1] = Math.cos(ph) * R * 0.85 + 4.0;
+  sPos[i*3 + 2] = Math.sin(ph) * Math.sin(th) * R;
+  sSeed[i] = Math.random();
+  sSize[i] = rnd(0.030, 0.090);
+}
+var bufStarPos = makeBuf(sPos), bufStarSeed = makeBuf(sSeed), bufStarSize = makeBuf(sSize);
+
+/* --- 落雪 --- */
+var N_SNOW = IS_MOBILE ? 320 : 1400;
+var nPos = new Float32Array(N_SNOW * 3);
+var nSeed = new Float32Array(N_SNOW);
+var nSize = new Float32Array(N_SNOW);
+for(i = 0; i < N_SNOW; i++){
+  nPos[i*3    ] = rnd(-8.5, 8.5);
+  nPos[i*3 + 1] = rnd(0, 11);
+  nPos[i*3 + 2] = rnd(-6.0, 5.0);
+  nSeed[i] = Math.random();
+  nSize[i] = rnd(0.016, 0.042);
+}
+var bufSnowPos = makeBuf(nPos), bufSnowSeed = makeBuf(nSeed), bufSnowSize = makeBuf(nSize);
+
+/* ============================================================
+   5. 极光离屏缓冲
+   ============================================================ */
+var AURORA_SCALE = IS_MOBILE ? 0.22 : 0.30;
+var fbTex = null, fbObj = null, fbW = 0, fbH = 0;
+
+function setupAuroraBuffer(w, h){
+  fbW = Math.max(2, Math.round(w * AURORA_SCALE));
+  fbH = Math.max(2, Math.round(h * AURORA_SCALE));
+  if(fbTex) gl.deleteTexture(fbTex);
+  if(fbObj) gl.deleteFramebuffer(fbObj);
+
+  fbTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, fbTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fbW, fbH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  fbObj = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbObj);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbTex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+/* ============================================================
+   6. 矩阵
+   ============================================================ */
+function perspective(fovy, aspect, near, far){
+  var f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([
+    f / aspect, 0, 0, 0,
+    0, f, 0, 0,
+    0, 0, (far + near) * nf, -1,
+    0, 0, 2 * far * near * nf, 0
+  ]);
+}
+function mul(a, b){
+  var o = new Float32Array(16), i, j, k, s;
+  for(i = 0; i < 4; i++){
+    for(j = 0; j < 4; j++){
+      s = 0;
+      for(k = 0; k < 4; k++) s += a[k*4 + j] * b[i*4 + k];
+      o[i*4 + j] = s;
+    }
+  }
+  return o;
+}
+function T(x, y, z){
+  return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]);
+}
+function RX(a){
+  var c = Math.cos(a), s = Math.sin(a);
+  return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]);
+}
+function RY(a){
+  var c = Math.cos(a), s = Math.sin(a);
+  return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]);
+}
+
+/* 星环平面基向量 */
+function ringBasis(alpha, beta){
+  var ux = Math.cos(alpha), uy = Math.sin(alpha), uz = 0;
+  var vx = 0, vy = 0, vz = 1;
+  var cb = Math.cos(beta), sb = Math.sin(beta);
+  return [
+    [ux*cb + uz*sb, uy, -ux*sb + uz*cb],
+    [vx*cb + vz*sb, vy, -vx*sb + vz*cb]
+  ];
+}
+var RB0 = ringBasis(0.62, 0.30);
+var RB1 = ringBasis(-0.55, -0.55);
+
+/* ============================================================
+   7. 状态
+   ============================================================ */
+var FOV = 36 * Math.PI / 180;
+var TARGET = [0, 0.85, 0];
+var dist = 10.5;
+var yaw = -0.42;
+var pitch = 0.15;
+var vYaw = 0, vPitch = 0;
+var morph = 0, morphTarget = 0;
+var sizeBase = 800;
+var aspect = 1;
+var VP = new Float32Array(16);
+var camR = [1,0,0], camU = [0,1,0], camF = [0,0,1];
+
+/* ============================================================
+   8. 尺寸
+   ============================================================ */
+function resize(){
+  var w = window.innerWidth, h = window.innerHeight;
+  cv.width  = Math.max(2, Math.round(w * DPR));
+  cv.height = Math.max(2, Math.round(h * DPR));
+  gl.viewport(0, 0, cv.width, cv.height);
+  aspect = cv.width / cv.height;
+  sizeBase = cv.height / (2 * Math.tan(FOV / 2));
+  fitCamera();
+  setupAuroraBuffer(cv.width, cv.height);
+}
+
+function fitCamera(){
+  var tanH = Math.tan(FOV / 2);
+  var treeH = 5.0, treeW = 6.2;   /* 含树顶星、星环与地面阵 */
+  var fillV = 0.72, fillH = 0.96;
+  var dv = (treeH * 0.5 / fillV) / tanH;
+  var dh = (treeW * 0.5 / fillH) / (aspect * tanH);
+  dist = Math.min(20, Math.max(6.0, Math.max(dv, dh)));
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function(){
+  setTimeout(resize, 260);
+});
+
+/* ============================================================
+   9. 交互
+   ============================================================ */
+var tip = document.getElementById('tip');
+var hinted = false;
+function hideTip(){
+  if(hinted) return;
+  hinted = true;
+  tip.classList.add('hide');
+}
+setTimeout(hideTip, 13000);
+
+var ptrs = {};
+var ptrCount = 0;
+var dragging = false;
+var movedPx = 0;
+var lastX = 0, lastY = 0;
+var pinchBase = 0, distBase = dist;
+
+function pList(){
+  var out = [];
+  for(var k in ptrs) out.push(ptrs[k]);
+  return out;
+}
+
+cv.addEventListener('pointerdown', function(e){
+  if(e.pointerType === 'mouse' && e.button !== 0) return;
+  if(!started){ startIntro(); }
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}  ptrs[e.pointerId] = {x:e.clientX, y:e.clientY};
+  ptrCount++;
+  if(ptrCount === 1){
+    lastX = e.clientX; lastY = e.clientY;
+    movedPx = 0; dragging = false;
+    vYaw = 0; vPitch = 0;
+  } else if(ptrCount === 2){
+    var a = pList();
+    pinchBase = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+    distBase = dist;
+    dragging = true;
+  }
+}, {passive:true});
+
+cv.addEventListener('pointermove', function(e){
+  if(!ptrs[e.pointerId]) return;
+  ptrs[e.pointerId].x = e.clientX;
+  ptrs[e.pointerId].y = e.clientY;
+
+  if(ptrCount === 2){
+    var a = pList();
+    var now = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+    if(pinchBase > 1 && now > 1){
+      dist = Math.max(5.0, Math.min(20.0, distBase * pinchBase / now));
+    }
+    return;
+  }
+  if(ptrCount !== 1) return;
+
+  var dx = e.clientX - lastX;
+  var dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  movedPx += Math.abs(dx) + Math.abs(dy);
+  if(movedPx > 7) dragging = true;
+
+  yaw += dx * 0.0078;
+  pitch = Math.max(-0.32, Math.min(0.72, pitch + dy * 0.0055));
+  vYaw = dx * 0.0078;
+  vPitch = dy * 0.0055;
+}, {passive:true});
+
+function endPtr(e){
+  if(ptrs[e.pointerId]){
+    delete ptrs[e.pointerId];
+    ptrCount = Math.max(0, ptrCount - 1);
+  }
+  if(ptrCount === 0){
+    if(!dragging && movedPx < 9){
+      morphTarget = morphTarget > 0.5 ? 0 : 1;
+      hideTip();
+    }
+    dragging = false;
+  } else if(ptrCount === 1){
+    var a = pList();
+    lastX = a[0].x; lastY = a[0].y;
+    movedPx = 0;
+  }
+}
+cv.addEventListener('pointerup', endPtr, {passive:true});
+cv.addEventListener('pointercancel', endPtr, {passive:true});
+
+cv.addEventListener('wheel', function(e){
+  e.preventDefault();
+  dist = Math.max(5.0, Math.min(20.0, dist + e.deltaY * 0.006));
+}, {passive:false});
+
+document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+
+window.addEventListener('keydown', function(e){
+  if(e.key === ' ' || e.key === 'Enter'){
+    e.preventDefault();
+    morphTarget = morphTarget > 0.5 ? 0 : 1;
+    hideTip();
+  }
+});
+
+/* ============================================================
+   10. 渲染
+   ============================================================ */
+var startT = performance.now();
+var BRIGHT = 0.95;
+/* 出场动画 */
+var started = true;
+var introStart = performance.now();
+var intro = 0;
+var asc = 1;
+var hudShown = false;
+
+function startIntro(){
+  if(started) return;
+  started = true;
+  introStart = performance.now();
+  var tt = document.getElementById('tipTxt');
+  if(tt) tt.textContent = '轻点屏幕 · 让祝福化作星河';
+}
+
+function buildVP(ie){
+  if(ie === undefined) ie = 1;
+  var P = perspective(FOV, aspect, 0.1, 240);
+  var R = mul(RX(pitch), RY(yaw));
+  var M = mul(P, T(0, 0, -dist * (1.0 + 0.42 * morph) * (1.0 + 0.55 * (1.0 - ie))));
+  M = mul(M, R);
+  M = mul(M, T(-TARGET[0], -TARGET[1], -TARGET[2]));
+  VP = M;
+  camR[0] = R[0]; camR[1] = R[4]; camR[2] = R[8];
+  camU[0] = R[1]; camU[1] = R[5]; camU[2] = R[9];
+  camF[0] = -Math.sin(yaw); camF[1] = 0; camF[2] = Math.cos(yaw);
+}
+
+function frame(now){
+  var t = (now - startT) / 1000;
+
+  if(ptrCount === 0){
+    yaw += vYaw;
+    pitch = Math.max(-0.32, Math.min(0.72, pitch + vPitch));
+    vYaw *= 0.93;
+    vPitch *= 0.93;
+    if(Math.abs(vYaw) < 0.0004) yaw += 0.0016;
+  }
+
+  morph += (morphTarget - morph) * 0.050;
+  if(Math.abs(morphTarget - morph) < 0.0008) morph = morphTarget;
+
+  var tIn = (now - introStart) / 1000;
+  intro = Math.min(1, tIn / 6.3);
+  var introE = intro < 0.5 ? 2 * intro * intro : 1 - Math.pow(-2 * intro + 2, 2) / 2;
+  asc = 1;
+
+  if(!hudShown && intro > 0.84){
+    hudShown = true;
+    var hd = document.getElementById('hud');
+    if(hd) hd.classList.add('in');
+  }
+
+  buildVP(introE);
+
+  /* 极光 */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbObj);
+  gl.viewport(0, 0, fbW, fbH);
+  gl.disable(gl.BLEND);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(pAurora);
+  bind(aAurora.aPos, quadBuf, 2);
+  gl.uniform1f(uAurora.uTime, t);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  /* 主画布 */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(0.020, 0.006, 0.020, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+
+  gl.useProgram(pBlit);
+  bind(aBlit.aPos, quadBuf, 2);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fbTex);
+  gl.uniform1i(uBlit.uTex, 0);
+  gl.uniform1f(uBlit.uAlpha, 0.92 * (0.22 + 0.78 * introE));
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  /* 星空 */
+  gl.useProgram(pBg);
+  bind(aBg.aPos, bufStarPos, 3);
+  bind(aBg.aSeed, bufStarSeed, 1);
+  bind(aBg.aSize, bufStarSize, 1);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texGlow);
+  gl.uniform1i(uBg.uTex, 0);
+  gl.uniformMatrix4fv(uBg.uVP, false, VP);
+  gl.uniform1f(uBg.uTime, t);
+  gl.uniform1f(uBg.uSizeBase, sizeBase);
+  gl.uniform1f(uBg.uFall, 0.0);
+  gl.drawArrays(gl.POINTS, 0, N_STARBG);
+
+  /* 冰面辉光 */
+  gl.useProgram(pGround);
+  gl.bindBuffer(gl.ARRAY_BUFFER, groundBuf);
+  gl.enableVertexAttribArray(aGround.aPos);
+  gl.vertexAttribPointer(aGround.aPos, 3, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(aGround.aUv);
+  gl.vertexAttribPointer(aGround.aUv, 2, gl.FLOAT, false, 20, 12);
+  gl.uniformMatrix4fv(uGround.uVP, false, VP);
+  gl.uniform1f(uGround.uMorph, morph);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  /* 主粒子 */
+  gl.useProgram(pMain);
+  bind(aMain.aTree,   bufTree,   3);
+  bind(aMain.aGalaxy, bufGalaxy, 3);
+  bind(aMain.aColor,  bufColor,  3);
+  bind(aMain.aCol2,   bufColor2, 3);
+  bind(aMain.aSize,   bufSize,   1);
+  bind(aMain.aSeed,   bufSeed,   1);
+  bind(aMain.aType,   bufType,   1);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texGlow);
+  gl.uniform1i(uMain.uTex, 0);
+  gl.uniformMatrix4fv(uMain.uVP, false, VP);
+  gl.uniform1f(uMain.uTime, t);
+  gl.uniform1f(uMain.uMorph, morph);
+  gl.uniform1f(uMain.uSizeBase, sizeBase);
+  gl.uniform3f(uMain.uCamR, camR[0], camR[1], camR[2]);
+  gl.uniform3f(uMain.uCamU, camU[0], camU[1], camU[2]);
+  gl.uniform3f(uMain.uCamFlat, camF[0], camF[1], camF[2]);
+  gl.uniform3f(uMain.uRn0A, RB0[0][0], RB0[0][1], RB0[0][2]);
+  gl.uniform3f(uMain.uRn0B, RB0[1][0], RB0[1][1], RB0[1][2]);
+  gl.uniform3f(uMain.uRn1A, RB1[0][0], RB1[0][1], RB1[0][2]);
+  gl.uniform3f(uMain.uRn1B, RB1[1][0], RB1[1][1], RB1[1][2]);
+  gl.uniform1f(uMain.uMirror, 0.0);
+  gl.uniform1f(uMain.uIntro, intro);
+  gl.uniform1f(uMain.uAsc, asc);
+
+  /* 三层辉光:宽光晕 → 中辉光 → 实点 */
+  gl.uniform1f(uMain.uSizeScale, 5.2);
+  gl.uniform1f(uMain.uAlphaScale, 0.34);
+  gl.uniform1f(uMain.uBright, BRIGHT * 0.085);
+  gl.drawArrays(gl.POINTS, 0, COUNT);
+
+  gl.uniform1f(uMain.uSizeScale, 2.4);
+  gl.uniform1f(uMain.uAlphaScale, 0.62);
+  gl.uniform1f(uMain.uBright, BRIGHT * 0.30);
+  gl.drawArrays(gl.POINTS, 0, COUNT);
+
+  gl.uniform1f(uMain.uSizeScale, 1.0);
+  gl.uniform1f(uMain.uAlphaScale, 1.0);
+  gl.uniform1f(uMain.uBright, BRIGHT);
+  gl.drawArrays(gl.POINTS, 0, COUNT);
+
+  /* 冰湖倒影 */
+  gl.uniform1f(uMain.uMirror, 1.0);
+  gl.uniform1f(uMain.uSizeScale, 1.0);
+  gl.uniform1f(uMain.uAlphaScale, 0.7);
+  gl.uniform1f(uMain.uBright, BRIGHT * 0.56);
+  gl.drawArrays(gl.POINTS, 0, COUNT);
+  gl.uniform1f(uMain.uMirror, 0.0);
+
+  /* 树顶星芒 */
+  gl.useProgram(pFlare);
+  bind(aFlare.aCorner, flareBuf, 2);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texFlare);
+  gl.uniform1i(uFlare.uTex, 0);
+  gl.uniformMatrix4fv(uFlare.uVP, false, VP);
+  gl.uniform3f(uFlare.uCenter, 0, STAR_Y, 0);
+  gl.uniform1f(uFlare.uSize, 0.155 + Math.sin(t * 1.6) * 0.010);
+  gl.uniform1f(uFlare.uAspect, aspect);
+  gl.uniform3f(uFlare.uColor, 1.0, 0.92, 0.90);
+  gl.uniform1f(uFlare.uAlpha, (0.50 + Math.sin(t * 2.1) * 0.08) * (1.0 - morph * 0.94) * introE);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  /* 落雪 */
+  gl.useProgram(pBg);
+  bind(aBg.aPos, bufSnowPos, 3);
+  bind(aBg.aSeed, bufSnowSeed, 1);
+  bind(aBg.aSize, bufSnowSize, 1);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texGlow);
+  gl.uniform1i(uBg.uTex, 0);
+  gl.uniformMatrix4fv(uBg.uVP, false, VP);
+  gl.uniform1f(uBg.uTime, t);
+  gl.uniform1f(uBg.uSizeBase, sizeBase);
+  gl.uniform1f(uBg.uFall, 1.0);
+  gl.drawArrays(gl.POINTS, 0, N_SNOW);
+
+  animationFrame = requestAnimationFrame(frame);
+}
+
+resize();
+
+var hiddenAt = 0;
+var animationFrame = requestAnimationFrame(frame);
+cv.addEventListener('webglcontextlost', function(e){
+  e.preventDefault();
+  cancelAnimationFrame(animationFrame);
+  document.body.insertAdjacentHTML('beforeend',
+    '<div class="error">设备的图形渲染资源不足，动画已暂停。<br>请关闭其他应用后重新打开此页面。</div>');
+});
+cv.addEventListener('webglcontextrestored', function(){
+  window.location.reload();
+});
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden){
+    hiddenAt = performance.now();
+    cancelAnimationFrame(animationFrame);
+  } else if(hiddenAt){
+    startT += performance.now() - hiddenAt;
+    hiddenAt = 0;
+    animationFrame = requestAnimationFrame(frame);
+  }
+});
+
+})();
+</script>
+</body>
+</html>
